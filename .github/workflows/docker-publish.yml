@@ -1,0 +1,37 @@
+name: Build and Push arkhugo Docker Image
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "Dockerfile"
+      - ".github/workflows/docker-publish.yml"
+  workflow_dispatch:
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract Hugo version
+        id: hugo_ver
+        run: |
+          VER=$(docker run --rm $(docker build -q .) hugo version | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -n1)
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/arkhugo:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/arkhugo:${{ steps.hugo_ver.outputs.version }}
